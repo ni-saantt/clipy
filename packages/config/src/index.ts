@@ -252,8 +252,11 @@ function mergeTranscription(stored: StoredTranscription | undefined, env: NodeJS
     kindSource = "env:CLIPY_TRANSCRIBE";
   }
   if (envBase) {
-    if (envKind && !["openai", "groq", "openai-compatible"].includes(envKind)) {
-      throw new ConfigError(`CLIPY_TRANSCRIBE_BASE_URL only applies to OpenAI-compatible transcription, not ${envKind}.`);
+    // Check the kind that will actually be used, not only CLIPY_TRANSCRIBE: the kind can also come from
+    // the file or the default (on-device). Without this a stray base URL turned "local" or a saved
+    // "none" into an upload to that URL, with the local model name as the remote model.
+    if (!["openai", "groq", "openai-compatible"].includes(draft.kind)) {
+      throw new ConfigError(`CLIPY_TRANSCRIBE_BASE_URL only applies to OpenAI-compatible transcription, not ${draft.kind}.`);
     }
     // A different endpoint never inherits the saved key. The model name is kept.
     const sameEndpoint = sameUrl(envBase, transcriptionBase(draft));

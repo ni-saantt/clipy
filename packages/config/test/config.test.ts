@@ -258,6 +258,29 @@ describe("transcription presets", () => {
     }
   });
 
+  // CLIPY_TRANSCRIBE_BASE_URL alone must not turn on-device (or off, or keyed) transcription into
+  // a remote upload. With CLIPY_TRANSCRIBE set to one of these kinds it is already refused (above);
+  // the kind that comes from the file or the default has to be treated the same way.
+  it("refuses CLIPY_TRANSCRIBE_BASE_URL when the saved or default kind is not OpenAI-compatible", () => {
+    const base = "http://127.0.0.1:8000/v1";
+
+    // Nothing configured: the default is on-device "english-fast". It must not become a remote
+    // upload that asks the server for a model called "english-fast".
+    const fromDefault = errorOf(() => loadConfig({ CLIPY_LOCAL_CONFIG: join(dir, "absent.json"), CLIPY_TRANSCRIBE_BASE_URL: base }));
+    expect(fromDefault.message).toContain("CLIPY_TRANSCRIBE_BASE_URL");
+    expect(fromDefault.message).toContain("local");
+
+    // Saved "none" is an opt-out; a stray env var must not switch transcription back on.
+    saveConfig({ transcription: { kind: "none" } }, env);
+    expect(errorOf(() => loadConfig({ ...env, CLIPY_TRANSCRIBE_BASE_URL: base })).message).toContain("none");
+
+    // A saved keyed provider is refused too, without showing its key.
+    saveConfig({ transcription: { kind: "assemblyai", apiKey: "sk-secret-456" } }, env);
+    const keyed = errorOf(() => loadConfig({ ...env, CLIPY_TRANSCRIBE_BASE_URL: base }));
+    expect(keyed.message).toContain("assemblyai");
+    expect(keyed.message).not.toContain("sk-secret-456");
+  });
+
   it("picks the multilingual local model", () => {
     saveConfig({ transcription: { kind: "local", model: "multilingual" } }, env);
     expect(loadConfig(env).transcription).toEqual({ kind: "local", model: "multilingual" });
