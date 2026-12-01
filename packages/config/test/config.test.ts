@@ -658,6 +658,11 @@ describe("a malformed file", () => {
     expect(error.stack ?? "").not.toContain("sk-secret-123");
   });
 
+  it.each(["\n", "\r\n", "\r"])("locates JSON errors with line separator %j", (separator) => {
+    writeConfig(["{", '  "model": ,', "}"].join(separator));
+    expect(errorOf(() => loadConfig(env)).message).toMatch(/not valid JSON at line 2, column 12\.$/);
+  });
+
   // V8 gives no position for an unexpected token, and its message quotes the file.
   it("names the position of an unquoted value, without quoting it", () => {
     writeConfig('{\n  "model": { "preset": "openrouter", "apiKey": sk-or-123 }\n}');
